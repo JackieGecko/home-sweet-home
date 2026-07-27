@@ -45,7 +45,9 @@ URI carries `replicaSet=rs0`. Each service has its own database and a `readWrite
 lives in the database it connects to, which is also its default auth source. The root account (`MONGO_INITDB_ROOT_*`)
 stays only on the `mongodb` container. Because the replica set has access control on, its members authenticate to each
 other with a keyfile — a shared secret supplied as `MONGO_KEYFILE` (kept out of git, in CI variables / `docker/.env`).
-`docker/mongodb/entrypoint.sh` drives all of it: it writes the keyfile, starts `mongod --replSet rs0 --keyFile`, runs
+`docker/mongodb/entrypoint.sh` drives all of it: it writes the keyfile (deleting the copy left by a previous run first —
+it is created `chmod 400` and lives in the container's own filesystem, so a restarted container cannot overwrite it in
+place and mongod would never start), starts `mongod --replSet rs0 --keyFile`, runs
 `rs.initiate` once, and seeds the users (root, then the per-service users via `docker/mongodb/init/create-app-users.js`,
 which injects the `*_MONGO_USER`/`*_MONGO_PASS` env vars as globals because the legacy `mongo` shell has no
 `process.env`). Each step is idempotent (`|| true` skips what is already done), so no manual `rs.initiate` is needed on

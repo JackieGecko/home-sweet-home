@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+# the keyfile is chmod 400 and survives a container restart, so it cannot be overwritten in place
+rm -f /tmp/keyfile
 echo "$MONGO_KEYFILE" > /tmp/keyfile
 chmod 400 /tmp/keyfile
 

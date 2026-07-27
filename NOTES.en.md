@@ -117,6 +117,11 @@ variables and `docker/.env`).
 `docker/mongodb/init/create-app-users.js` (passwords are injected as variables because the legacy `mongo` shell cannot
 read the environment itself). Each step is idempotent, so no manual `rs.initiate` is needed on a fresh volume.
 
+The keyfile is deleted before it is written. It is created with `400` permissions and lives in the container's own
+filesystem, which survives a restart: without the delete the script could not write over it and mongod would never
+start. Recreating the container hides this — its filesystem is empty — so the failure shows up only after a server
+reboot.
+
 The exception is an already running server with a populated volume: there the set must be initiated once by hand as
 root (the users already exist, auto-initiation leaves them untouched):
 
