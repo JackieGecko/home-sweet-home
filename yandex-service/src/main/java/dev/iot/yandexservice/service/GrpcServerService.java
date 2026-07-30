@@ -127,7 +127,6 @@ public class GrpcServerService extends YandexServiceGrpc.YandexServiceImplBase {
             logger.info("Yandex action applied (externalId={}, kind={}, on={})", externalId, kind, on);
             responseObserver.onNext(Yandex.SetStateResponse.getDefaultInstance());
             responseObserver.onCompleted();
-
         } catch (YandexApiException e) {
             logger.error("Yandex API rejected the state command (externalId={}, kind={}, on={}, httpStatus={}, requestId={}): {}",
                     externalId, kind, on, e.getStatusCode(), e.getRequestId(), e.getMessage());
@@ -138,7 +137,7 @@ public class GrpcServerService extends YandexServiceGrpc.YandexServiceImplBase {
         }
     }
 
-    private static boolean isOn(State state) {
+    private boolean isOn(State state) {
         return state == null || !Boolean.FALSE.equals(state.value());
     }
 
