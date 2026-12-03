@@ -92,7 +92,7 @@ event-service раз в 15 минут запрашивает у yandex-service �
 Яндексе и дальше действует по сверенному. Порог задаётся настройкой `app.lamp.lamp-state-sync-gap`.
 
 Лампа ничего не публикует по MQTT — это запись каталога без `lastSeenAt`. Комнаты датчиков и сами лампы presence-service
-получает из реестра event-service, который реплицируется в него через outbox (см. CLAUDE.md, «Device registry
+получает из реестра event-service, который реплицируется в него через outbox (см. docs/architecture.md, «Device registry
 replication»); сама коллекция `rooms` не реплицируется — presence-service использует `roomId` только как ключ
 группировки. Поэтому, в отличие от discovery в Home Assistant, для автоматики перезапуск HA не нужен: изменение `roomId`
 доходит до presence-service в течение одного цикла ретрансляции (около 10 с).

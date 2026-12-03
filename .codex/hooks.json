@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -Command \"& (Join-Path (git rev-parse --show-toplevel) '.codex/hooks/doc-reminder.ps1')\"",
+            "commandWindows": "powershell.exe -NoProfile -Command \"& (Join-Path (git rev-parse --show-toplevel) '.codex/hooks/doc-reminder.ps1')\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

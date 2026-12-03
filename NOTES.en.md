@@ -96,7 +96,7 @@ state in Yandex and acts on the reconciled value from then on. The threshold is 
 
 The lamp publishes nothing over MQTT — it is a catalog row with no `lastSeenAt`. presence-service learns the sensors'
 rooms and the lamps themselves from event-service's registry, which is replicated to it through an outbox (see
-CLAUDE.md, "Device registry replication"); the `rooms` collection itself is not replicated — presence-service uses
+docs/architecture.md, "Device registry replication"); the `rooms` collection itself is not replicated — presence-service uses
 `roomId` only as a grouping key. So, unlike Home Assistant discovery, the automation needs no HA restart: a `roomId`
 change reaches presence-service within one relay tick (about 10 s).
 
