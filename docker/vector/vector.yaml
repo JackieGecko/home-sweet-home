@@ -24,7 +24,7 @@ transforms:
       if is_string(parsed.level) && parsed.level != "" {
         .level = upcase!(parsed.level)
       }
-      .message = .level + " " + to_string!(.deviceId) + " - " + to_string!(parsed.msg)
+      .message = .level + " " + to_string(.deviceId) + " - " + to_string!(parsed.msg)
 
 sinks:
   loki:
