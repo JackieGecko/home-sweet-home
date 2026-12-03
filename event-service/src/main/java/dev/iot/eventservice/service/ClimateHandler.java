@@ -71,6 +71,17 @@ public class ClimateHandler implements SensorHandler {
     private void sendDiscoveryFor(String deviceId) {
         String stateTopic = stateTopicFor(deviceId);
 
+        sendTemperatureDiscovery(deviceId, stateTopic);
+        sendHumidityDiscovery(deviceId, stateTopic);
+        sendIlluminanceDiscovery(deviceId, stateTopic);
+        sendCO2Discovery(deviceId, stateTopic);
+        sendCo2SensorTemperatureDiscovery(deviceId, stateTopic);
+        sendCo2SensorRelativeHumidityDiscovery(deviceId, stateTopic);
+
+        logger.debug("Climate discovery sent for {}", deviceId);
+    }
+
+    private void sendTemperatureDiscovery(String deviceId, String stateTopic) {
         ObjectNode tempDiscovery = objectMapper.createObjectNode();
         tempDiscovery.put("dev_cla", "temperature");
         tempDiscovery.put("stat_t", stateTopic);
@@ -84,7 +95,9 @@ public class ClimateHandler implements SensorHandler {
                 haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_temp/config",
                 tempDiscovery.toString()
         );
+    }
 
+    private void sendHumidityDiscovery(String deviceId, String stateTopic) {
         ObjectNode humDiscovery = objectMapper.createObjectNode();
         humDiscovery.put("dev_cla", "humidity");
         humDiscovery.put("stat_t", stateTopic);
@@ -98,7 +111,9 @@ public class ClimateHandler implements SensorHandler {
                 haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_hum/config",
                 humDiscovery.toString()
         );
+    }
 
+    private void sendIlluminanceDiscovery(String deviceId, String stateTopic) {
         ObjectNode luxDiscovery = objectMapper.createObjectNode();
         luxDiscovery.put("dev_cla", "illuminance");
         luxDiscovery.put("stat_t", stateTopic);
@@ -112,8 +127,54 @@ public class ClimateHandler implements SensorHandler {
                 haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_illuminance/config",
                 luxDiscovery.toString()
         );
+    }
 
-        logger.debug("Climate discovery sent for {}", deviceId);
+    private void sendCO2Discovery(String deviceId, String stateTopic) {
+        ObjectNode co2Discovery = objectMapper.createObjectNode();
+        co2Discovery.put("dev_cla", "carbon_dioxide");
+        co2Discovery.put("stat_t", stateTopic);
+        co2Discovery.put("unit_of_meas", "ppm");
+        co2Discovery.put("val_tpl", "{{ value_json.co2 }}");
+        co2Discovery.put("uniq_id", deviceId + "_co2");
+        co2Discovery.put("exp_aft", haProperties.expireAfter());
+        addAvailability(co2Discovery, deviceId);
+        addDevice(co2Discovery, deviceId);
+        mqttPublisher.publish(
+                haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_co2/config",
+                co2Discovery.toString()
+        );
+    }
+
+    private void sendCo2SensorTemperatureDiscovery(String deviceId, String stateTopic) {
+        ObjectNode tempDiscovery = objectMapper.createObjectNode();
+        tempDiscovery.put("dev_cla", "temperature");
+        tempDiscovery.put("stat_t", stateTopic);
+        tempDiscovery.put("unit_of_meas", "°C");
+        tempDiscovery.put("val_tpl", "{{ value_json.co2SensorTemperature }}");
+        tempDiscovery.put("uniq_id", deviceId + "_co2_sensor_temp");
+        tempDiscovery.put("exp_aft", haProperties.expireAfter());
+        addAvailability(tempDiscovery, deviceId);
+        addDevice(tempDiscovery, deviceId);
+        mqttPublisher.publish(
+                haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_co2_sensor_temp/config",
+                tempDiscovery.toString()
+        );
+    }
+
+    private void sendCo2SensorRelativeHumidityDiscovery(String deviceId, String stateTopic) {
+        ObjectNode humidityDiscovery = objectMapper.createObjectNode();
+        humidityDiscovery.put("dev_cla", "humidity");
+        humidityDiscovery.put("stat_t", stateTopic);
+        humidityDiscovery.put("unit_of_meas", "%");
+        humidityDiscovery.put("val_tpl", "{{ value_json.co2SensorRelativeHumidity }}");
+        humidityDiscovery.put("uniq_id", deviceId + "_co2_sensor_relative_humidity");
+        humidityDiscovery.put("exp_aft", haProperties.expireAfter());
+        addAvailability(humidityDiscovery, deviceId);
+        addDevice(humidityDiscovery, deviceId);
+        mqttPublisher.publish(
+                haProperties.discoveryPrefix() + "/sensor/" + deviceId + "_co2_sensor_relative_humidity/config",
+                humidityDiscovery.toString()
+        );
     }
 
     private String stateTopicFor(String deviceId) {
@@ -149,8 +210,17 @@ public class ClimateHandler implements SensorHandler {
         ObjectNode newJson = objectMapper.createObjectNode();
         newJson.set("temperature", measurements.get("temperature"));
         newJson.set("humidity", measurements.get("humidity"));
-        if (measurements.has("illuminance")) {
+        if (measurements.hasNonNull("illuminance")) {
             newJson.set("illuminance", measurements.get("illuminance"));
+        }
+        if (measurements.hasNonNull("co2Concentration")) {
+            newJson.set("co2", measurements.get("co2Concentration"));
+        }
+        if (measurements.hasNonNull("co2SensorTemperature")) {
+            newJson.set("co2SensorTemperature", measurements.get("co2SensorTemperature"));
+        }
+        if (measurements.hasNonNull("co2SensorRelativeHumidity")) {
+            newJson.set("co2SensorRelativeHumidity", measurements.get("co2SensorRelativeHumidity"));
         }
 
         mqttPublisher.publish(stateTopicFor(deviceId), objectMapper.writeValueAsString(newJson), true);

@@ -91,7 +91,7 @@ bool connectToMQTT() {
   int attempt = 0;
 
   while (!mqttClient.connect(DEVICE_ID, MQTT_USER, MQTT_PASS) && attempt < maxAttempts) {
-    log("MQTT connect failed, retrying...");
+    log(F("MQTT connect failed, retrying..."));
     delay(1000);
     ArduinoOTA.handle();  // keeping OTA responsive while waiting
     attempt++;
@@ -100,7 +100,7 @@ bool connectToMQTT() {
   if (mqttClient.connected()) {
     mqttClient.publish(AVAILABILITY_TOPIC, "online");
     flushPendingLogs();  // отправляем то, что накопилось до подключения
-    log("MQTT connected!");
+    log(F("MQTT connected!"));
     mqttClient.subscribe(COMMAND_TOPIC);
     return true;
   } else {
@@ -132,7 +132,7 @@ void setup() {
 
   initOTA();
 
-  log("Setup finished!");
+  log(F("Setup finished!"));
 }
 
 void loop() {
@@ -163,7 +163,6 @@ void loop() {
   if (!Serial.available()) return;
 
   String receivedData = Serial.readStringUntil('\n');  // Reading until the \n character
-  Serial.println(receivedData);
   log("Received data: " + receivedData);
 
   receivedData.trim();
@@ -173,23 +172,18 @@ void loop() {
 
   if (!mqttClient.connected()) {
     if (!connectToMQTT()) {
-      log("Unable to connect to the MQTT broker. Trying again...");
+      log(F("Unable to connect to the MQTT broker. Trying again..."));
       return;
     }
   }
 
-  int firstComma = receivedData.indexOf(',');
-  if (firstComma > 0) {
-    float temperature = receivedData.substring(0, firstComma).toFloat();
-    int secondComma = receivedData.indexOf(',', firstComma + 1);
-    if (secondComma > firstComma) {
-      float humidity = receivedData.substring(firstComma + 1, secondComma).toFloat();
-      float illuminance = receivedData.substring(secondComma + 1).toFloat();
-      sendData(temperature, humidity, illuminance);
-    } else {
-      float humidity = receivedData.substring(firstComma + 1).toFloat();
-      sendData(temperature, humidity);
-    }
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, receivedData);
+
+  if (err == DeserializationError::Ok) {
+    sendData(doc);
+  } else {
+    log(String("deserializeJson() returned ") + err.c_str());
   }
 }
 
@@ -197,13 +191,13 @@ void initWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.setOutputPower(17.5);  // REQUIRED! OTHERWISE THERE WILL BE CONSTANT WDT RESETS
   WiFi.begin(STASSID, STAPSK);
-  log("Connecting to Wi-Fi...");
+  log(F("Connecting to Wi-Fi..."));
   while (WiFi.waitForConnectResult() != WL_CONNECTED) {
-    log("Connection Failed! Rebooting...");
+    log(F("Connection Failed! Rebooting..."));
     delay(5000);
     ESP.restart();
   }
-  log("Wi-Fi connected!");
+  log(F("Wi-Fi connected!"));
   log("IP address: " + WiFi.localIP().toString());
 }
 
@@ -228,10 +222,10 @@ void initOTA() {
 
   ArduinoOTA.onStart([]() {
     // Только Serial: тяжёлая работа в колбэках OTA на ESP-01 приводит к краху
-    Serial.println("OTA start");
+    Serial.println(F("OTA start"));
   });
   ArduinoOTA.onEnd([]() {
-    Serial.println("\nOTA end");
+    Serial.println(F("\nOTA end"));
   });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
     // Без MQTT, JSON и роста logData в момент записи во flash
@@ -240,36 +234,37 @@ void initOTA() {
   ArduinoOTA.onError([](ota_error_t error) {
     Serial.printf("OTA error[%u]: ", error);
     if (error == OTA_AUTH_ERROR) {
-      Serial.println("Auth Failed");
+      Serial.println(F("Auth Failed"));
     } else if (error == OTA_BEGIN_ERROR) {
-      Serial.println("Begin Failed");
+      Serial.println(F("Begin Failed"));
     } else if (error == OTA_CONNECT_ERROR) {
-      Serial.println("Connect Failed");
+      Serial.println(F("Connect Failed"));
     } else if (error == OTA_RECEIVE_ERROR) {
-      Serial.println("Receive Failed");
+      Serial.println(F("Receive Failed"));
     } else if (error == OTA_END_ERROR) {
-      Serial.println("End Failed");
+      Serial.println(F("End Failed"));
     }
   });
   ArduinoOTA.begin();
-  log("OTA is ready");
+  log(F("OTA is ready"));
 }
 
-void sendData(float temperature, float humidity) {
-  sendData(temperature, humidity, NAN);
-}
-
-void sendData(float temperature, float humidity, float illuminance) {
+void sendData(JsonDocument& data) {
   // Building the JSON
   JsonDocument doc;
   JsonObject measurements = doc["measurements"].to<JsonObject>();
-  measurements["temperature"] = temperature;
-  measurements["humidity"] = humidity;
-  if (!isnan(illuminance)) {
-    measurements["illuminance"] = illuminance;
+  measurements["temperature"] = data["temperature"];
+  measurements["humidity"] = data["humidity"];
+  measurements["illuminance"] = data["illuminance"];
+
+  if (!data["co2Concentration"].isNull()) {
+    measurements["co2Concentration"] = data["co2Concentration"];
+    measurements["co2SensorTemperature"] = data["co2SensorTemperature"];
+    measurements["co2SensorRelativeHumidity"] = data["co2SensorRelativeHumidity"];
   }
 
-  char payload[128];
+  char payload[256];
+  if (measureJson(doc) >= sizeof(payload)) return;
   serializeJson(doc, payload);
   if (!isFirstValuePublished) {
     mqttClient.publish(AVAILABILITY_TOPIC, "online");
@@ -277,9 +272,15 @@ void sendData(float temperature, float humidity, float illuminance) {
   }
   mqttClient.publish(DATA_TOPIC, payload);
 
-  String logMsg = "Publishing sensor data - Temperature: " + String(temperature) + "°C, Humidity: " + String(humidity) + "%";
-  if (!isnan(illuminance)) {
-    logMsg += ", Illuminance: " + String(illuminance) + "lx";
+  String logMsg =
+    "Publishing sensor data - Temperature: " + measurements["temperature"].as<String>()
+    + "°C, Humidity: " + measurements["humidity"].as<String>()
+    + "%, Illuminance: " + measurements["illuminance"].as<String>() + "lx";
+  if (!data["co2Concentration"].isNull()) {
+    logMsg +=
+      ", CO2 concentration: " + measurements["co2Concentration"].as<String>()
+      + "ppm, CO2 sensor temperature " + measurements["co2SensorTemperature"].as<String>()
+      + "°C, CO2 sensor relative humidity " + measurements["co2SensorRelativeHumidity"].as<String>() + "%";
   }
   log(logMsg);
 }
