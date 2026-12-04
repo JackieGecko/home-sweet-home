@@ -39,9 +39,8 @@ SoftwareSerial esp8266(8, 5);
 Encoder myEnc(ENCODER_PIN_A, ENCODER_PIN_B);
 
 const char *modes[] = { "Mode 1", "Mode 2", "Mode 3" };
-volatile byte modesCounter = 0;
-volatile bool modeChangedByEncoder = false;
-volatile uint32_t debounce;
+byte modesCounter = 0;
+bool modeChangedByEncoder = false;
 
 uint16_t co2Concentration = 0;
 float co2SensorTemperature = 0.0;
