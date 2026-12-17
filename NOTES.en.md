@@ -22,6 +22,21 @@ them to RabbitMQ over MQTT. It has no sensors of its own; GPIO pins are mostly u
 the Arduino). Firmware lives in `arduino/ESP-01/`, secrets are in `arduino/ESP-01/secrets.h` (gitignored — use
 `secrets.example.h` at the repo root as the template).
 
+### 2026-08-20 — ESP-01 power failures
+
+The Arduino Uno is powered over USB. The LM317 takes power from the Uno's `5V` pin and supplies
+the ESP-01. During a failure, the ESP-01 stopped responding and the LCD faded. Reconnecting power
+temporarily restored operation.
+
+| Condition | LM317 input | LM317 output |
+|-----------|-------------|--------------|
+| ESP-01 disconnected | 4.9 V | 3.3 V |
+| ESP-01 connected | 4.5 V | 3.0 V |
+
+Voltages were measured at the LM317 pins. Under load, the input was only 1.5 V above the output,
+and the LM317 could no longer maintain 3.3 V. An AMS1117-3.3 was purchased as a replacement.
+Installation and load test results have yet to be recorded.
+
 ## Arduino OTA
 
 If OTA isn't picked up — bump the mdns-discovery version.
