@@ -232,6 +232,16 @@ services:
   vector:
     image: timberio/vector:0.56.0-debian
     container_name: vector
+    # Docker Engine restarts containers without applying Compose's depends_on.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        until timeout 5 bash -c 'exec 3<>/dev/tcp/rabbitmq/5672' 2>/dev/null; do
+          echo "Waiting for RabbitMQ on rabbitmq:5672..."
+          sleep 5
+        done
+        exec /usr/bin/vector --config /etc/vector/vector.yaml
     volumes:
       - ./vector/vector.yaml:/etc/vector/vector.yaml:ro
     environment:
